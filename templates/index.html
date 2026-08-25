@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIFA World Cup Analyzer — 1930–2022</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #0b1611;
+    --bg-alt: #0f1e18;
+    --surface: #142720;
+    --surface-2: #1a2f27;
+    --line: rgba(237,239,231,0.09);
+    --turf: #3fa66b;
+    --turf-bright: #6fd99a;
+    --gold: #d8b463;
+    --chalk: #edefe7;
+    --muted: #8fa79a;
+    --red-card: #c1443c;
+    --yellow-card: #e4c049;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(63,166,107,0.14), transparent 55%),
+      radial-gradient(ellipse at 90% 0%, rgba(216,180,99,0.08), transparent 45%),
+      var(--bg);
+    color:var(--chalk);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  ::selection{ background:var(--turf); color:#0b1611; }
+  h1,h2,h3,.display{ font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.02em; margin:0; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  a{color:inherit;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 32px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:50;
+    background:rgba(11,22,17,0.86); backdrop-filter:blur(10px);
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .dot{ width:10px; height:10px; border-radius:50%; background:var(--turf-bright); box-shadow:0 0 12px var(--turf-bright); }
+  .brand span{ font-family:'Oswald',sans-serif; font-weight:600; letter-spacing:0.08em; font-size:15px; }
+  .brand small{ display:block; color:var(--muted); font-size:10px; letter-spacing:0.14em; font-family:'JetBrains Mono',monospace; }
+  .topbar .meta{ color:var(--muted); font-size:12px; font-family:'JetBrains Mono',monospace; letter-spacing:0.04em; }
+
+  /* ---------- hero ---------- */
+  .hero{ padding:72px 32px 40px; max-width:1180px; margin:0 auto; }
+  .hero .eyebrow{ color:var(--turf-bright); font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.22em; margin-bottom:18px; }
+  .hero h1{ font-size:clamp(38px,6vw,72px); line-height:0.98; font-weight:700; max-width:900px; }
+  .hero h1 em{ font-style:normal; color:var(--gold); }
+  .hero p{ color:var(--muted); font-size:16px; max-width:560px; margin-top:18px; line-height:1.6; }
+
+  .scoreboard{
+    margin-top:44px; display:grid; grid-template-columns:repeat(4,1fr); gap:2px;
+    background:var(--line); border:1px solid var(--line); border-radius:6px; overflow:hidden;
+  }
+  .scoreboard .cell{ background:var(--bg-alt); padding:20px 18px; text-align:left; }
+  .scoreboard .num{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:clamp(26px,3.4vw,38px); color:var(--gold); letter-spacing:0.02em; }
+  .scoreboard .lbl{ color:var(--muted); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; margin-top:6px; }
+
+  /* ---------- tabs ---------- */
+  .tabs-wrap{ position:sticky; top:65px; z-index:40; background:rgba(11,22,17,0.9); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .tabs{ max-width:1180px; margin:0 auto; display:flex; overflow-x:auto; padding:0 32px; }
+  .tab{
+    display:flex; align-items:baseline; gap:8px; padding:16px 18px; cursor:pointer;
+    border-bottom:2px solid transparent; white-space:nowrap; color:var(--muted);
+    font-family:'Oswald',sans-serif; font-size:13px; letter-spacing:0.06em; text-transform:uppercase;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .tab .n{ font-family:'JetBrains Mono',monospace; color:var(--turf-bright); font-size:11px; }
+  .tab:hover{ color:var(--chalk); }
+  .tab.active{ color:var(--chalk); border-bottom-color:var(--turf-bright); }
+
+  /* ---------- panels ---------- */
+  .panel{ max-width:1180px; margin:0 auto; padding:44px 32px 80px; display:none; }
+  .panel.active{ display:block; animation:fade .35s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .panel h2{ font-size:26px; margin-bottom:6px; }
+  .panel .sub{ color:var(--muted); font-size:14px; margin-bottom:28px; max-width:640px; line-height:1.6; }
+
+  .grid-2{ display:grid; grid-template-columns:1.3fr 1fr; gap:22px; }
+  .grid-3{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  @media(max-width:860px){ .grid-2,.grid-3{ grid-template-columns:1fr; } }
+
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:22px; }
+  .card h3{ font-size:14px; letter-spacing:0.06em; color:var(--chalk); margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; }
+  .card h3 .tag{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); text-transform:none; letter-spacing:0.02em; }
+  canvas{ max-width:100%; }
+
+  .stat-card{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:18px; text-align:left; }
+  .stat-card .v{ font-family:'JetBrains Mono',monospace; font-size:28px; font-weight:700; color:var(--turf-bright); }
+  .stat-card .l{ color:var(--muted); font-size:12px; margin-top:6px; text-transform:uppercase; letter-spacing:0.08em; }
+
+  /* scorers table */
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th{ text-align:left; color:var(--muted); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:0.08em; padding:8px 10px; border-bottom:1px solid var(--line); }
+  td{ padding:10px 10px; border-bottom:1px solid var(--line); }
+  tr:hover td{ background:rgba(255,255,255,0.02); }
+  .bar-track{ height:6px; background:var(--surface-2); border-radius:4px; overflow:hidden; width:100%; }
+  .bar-fill{ height:100%; background:linear-gradient(90deg,var(--turf),var(--turf-bright)); }
+
+  .rivalry{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:12px; }
+  .rivalry .teams{ display:flex; justify-content:space-between; font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:14px; letter-spacing:0.04em; margin-bottom:10px; }
+  .rivalry .wdl{ display:flex; height:10px; border-radius:6px; overflow:hidden; }
+  .rivalry .wdl div:nth-child(1){ background:var(--turf); }
+  .rivalry .wdl div:nth-child(2){ background:var(--muted); opacity:0.5; }
+  .rivalry .wdl div:nth-child(3){ background:var(--red-card); }
+  .rivalry .legend{ display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:8px; font-family:'JetBrains Mono',monospace; }
+
+  .live-row{ display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .live-row:last-child{ border-bottom:none; }
+  .live-row .rank{ font-family:'JetBrains Mono',monospace; color:var(--gold); width:20px; }
+  .live-row .pname{ flex:1; font-size:13px; }
+  .live-row .pnation{ color:var(--muted); font-size:11px; margin-left:6px; }
+  .live-row .pgoals{ font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--turf-bright); }
+
+  .legend-card{ background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .legend-card .lname{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:14px; letter-spacing:0.03em; }
+  .legend-card .lmeta{ color:var(--muted); font-size:11px; font-family:'JetBrains Mono',monospace; margin:4px 0 10px; }
+  .legend-card p{ font-size:12.5px; color:var(--muted); line-height:1.55; margin:0; }
+
+  /* predictor */
+  select, input[type=text]{
+    width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--chalk);
+    padding:12px 14px; border-radius:8px; font-family:'Inter',sans-serif; font-size:14px; outline:none;
+  }
+  select:focus, input[type=text]:focus{ border-color:var(--turf-bright); }
+  label{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; display:block; }
+  .btn{
+    background:var(--turf); color:#08150f; border:none; padding:13px 22px; border-radius:8px;
+    font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.06em; font-size:13px;
+    cursor:pointer; transition:background .15s ease, transform .1s ease;
+  }
+  .btn:hover{ background:var(--turf-bright); }
+  .btn:active{ transform:scale(0.98); }
+
+  .vs-row{ display:grid; grid-template-columns:1fr auto 1fr; gap:16px; align-items:end; }
+  .vs-row .vs{ font-family:'JetBrains Mono',monospace; color:var(--gold); font-size:20px; padding-bottom:10px; }
+
+  .prob-result{ margin-top:26px; }
+  .prob-bar-row{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .prob-bar-row .name{ width:150px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .prob-bar-row .track{ flex:1; height:22px; background:var(--surface-2); border-radius:5px; overflow:hidden; position:relative; }
+  .prob-bar-row .fill{ height:100%; background:linear-gradient(90deg,var(--turf),var(--turf-bright)); transition:width .6s ease; }
+  .prob-bar-row .pct{ width:52px; text-align:right; font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--chalk); }
+  .scoreline{ margin-top:20px; text-align:center; padding:22px; background:var(--surface-2); border-radius:10px; }
+  .scoreline .sl-num{ font-family:'JetBrains Mono',monospace; font-size:44px; color:var(--gold); font-weight:700; }
+  .scoreline .sl-lbl{ color:var(--muted); font-size:11px; letter-spacing:0.14em; text-transform:uppercase; margin-top:8px; }
+
+  /* clusters */
+  .cluster-legend{ display:flex; gap:18px; flex-wrap:wrap; margin-top:16px; font-size:12px; color:var(--muted); }
+  .cluster-legend .chip{ display:flex; align-items:center; gap:6px; }
+  .cluster-legend .sw{ width:10px; height:10px; border-radius:50%; }
+
+  /* sentiment */
+  .quote-card{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:14px; }
+  .quote-card .meta{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .quote-card .match{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:13px; letter-spacing:0.04em; }
+  .quote-card .year{ font-family:'JetBrains Mono',monospace; color:var(--muted); font-size:12px; }
+  .quote-card p{ color:var(--muted); font-size:13.5px; line-height:1.6; margin:0 0 12px; }
+  .sent-gauge{ display:flex; height:8px; border-radius:5px; overflow:hidden; background:var(--surface-2); }
+  .sent-gauge .fill{ height:100%; }
+  .sent-label{ display:flex; justify-content:space-between; margin-top:6px; font-size:11px; font-family:'JetBrains Mono',monospace; }
+
+  /* ask the data */
+  .chip-row{ display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 18px; }
+  .chip{ background:var(--surface-2); border:1px solid var(--line); padding:8px 14px; border-radius:20px; font-size:12px; color:var(--muted); cursor:pointer; transition:all .15s ease; }
+  .chip:hover{ border-color:var(--turf-bright); color:var(--chalk); }
+  .ask-row{ display:flex; gap:10px; }
+
+  /* chat window */
+  .chat-shell{ background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; height:480px; }
+  .chat-head{ display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); background:var(--surface-2); }
+  .chat-head .avatar{ width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,var(--turf),var(--turf-bright)); display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .chat-head .who{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:13px; letter-spacing:0.06em; }
+  .chat-head .status{ margin-left:auto; display:flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; }
+  .chat-head .status .pulse{ width:7px; height:7px; border-radius:50%; background:var(--turf-bright); box-shadow:0 0 8px var(--turf-bright); }
+
+  .chat-body{ flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; }
+  .chat-body::-webkit-scrollbar{ width:6px; }
+  .chat-body::-webkit-scrollbar-thumb{ background:var(--line); border-radius:3px; }
+
+  .msg{ max-width:78%; padding:11px 15px; border-radius:14px; font-size:13.5px; line-height:1.55; animation:fade .25s ease; }
+  .msg.bot{ align-self:flex-start; background:var(--surface-2); border:1px solid var(--line); border-bottom-left-radius:4px; color:var(--chalk); }
+  .msg.user{ align-self:flex-end; background:linear-gradient(135deg,var(--turf),#2f8558); color:#08150f; border-bottom-right-radius:4px; font-weight:500; }
+  .msg .tag-row{ display:block; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); margin-top:8px; letter-spacing:0.04em; }
+  .msg.user .tag-row{ color:rgba(8,21,15,0.6); }
+
+  .typing{ align-self:flex-start; display:flex; gap:4px; padding:13px 16px; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; border-bottom-left-radius:4px; }
+  .typing span{ width:6px; height:6px; border-radius:50%; background:var(--muted); animation:blink 1.2s infinite ease-in-out; }
+  .typing span:nth-child(2){ animation-delay:.15s; }
+  .typing span:nth-child(3){ animation-delay:.3s; }
+  @keyframes blink{ 0%,80%,100%{ opacity:0.25; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-2px); } }
+
+  .chat-input-row{ display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--line); background:var(--surface-2); }
+  .chat-input-row input{ background:var(--bg-alt); }
+  .send-btn{ background:var(--turf); color:#08150f; border:none; width:44px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .15s ease; flex-shrink:0; }
+  .send-btn:hover{ background:var(--turf-bright); }
+
+  footer{ text-align:center; padding:30px; color:var(--muted); font-size:11px; border-top:1px solid var(--line); font-family:'JetBrains Mono',monospace; letter-spacing:0.04em; }
+  footer .flag{ color:var(--yellow-card); }
+
+  /* what-if */
+  .whatif-header{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; }
+  .whatif-header .wname{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:16px; letter-spacing:0.03em; color:var(--gold); }
+  .whatif-header .wbadge{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; }
+  .whatif-row{ display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .whatif-row:last-of-type{ border-bottom:none; }
+  .whatif-row .wlabel{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; }
+  .whatif-row .wbefore{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--muted); text-align:right; }
+  .whatif-row .warrow{ color:var(--turf-bright); font-size:13px; }
+  .whatif-row .wafter{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--gold); font-weight:700; }
+  .whatif-note{ margin-top:16px; padding-top:14px; border-top:1px dashed var(--line); font-size:13px; color:var(--muted); line-height:1.6; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <span>World Cup Analyzer</span>
+      <small>MATCH DATA · 1930–2022</small>
+    </div>
+  </div>
+  <div class="meta">23 TOURNAMENTS TRACKED</div>
+</div>
+
+<div class="hero">
+  <div class="eyebrow">// DATA ENGINEERING × FOOTBALL</div>
+  <h1>Ninety-two years of the<br><em>beautiful game,</em> quantified.</h1>
+  <p>An interactive read of World Cup history — goals, rivalries, playing styles, and a simulator to test who'd win on paper. Built as a learning project pairing pandas, scikit-learn, and Streamlit-style dashboards.</p>
+
+  <div class="scoreboard">
+    <div class="cell"><div class="num" data-count="23">0</div><div class="lbl">Tournaments</div></div>
+    <div class="cell"><div class="num" data-count="900">0</div><div class="lbl">Matches Played</div></div>
+    <div class="cell"><div class="num" data-count="2700">0</div><div class="lbl">Goals Scored</div></div>
+    <div class="cell"><div class="num" data-count="78">0</div><div class="lbl">Nations Featured</div></div>
+  </div>
+</div>
+
+<div class="card" style="margin:25px 0;">
+
+    <h2>🏆 FIFA WORLD CUP MATCH CENTER</h2>
+
+    <div id="matchCenter">
+
+        <p style="color:var(--muted);">
+            Loading Match Center...
+        </p>
+
+    </div>
+
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-panel="overview"><span class="n">01</span> Overview &amp; Trends</div>
+    <div class="tab" data-panel="scorers"><span class="n">02</span> Top Scorers &amp; Rivalries</div>
+    <div class="tab" data-panel="predictor"><span class="n">03</span> Match Predictor</div>
+    <div class="tab" data-panel="whatif"><span class="n">04</span> What If?</div>
+    <div class="tab" data-panel="clusters"><span class="n">05</span> Team Clusters</div>
+    <div class="tab" data-panel="sentiment"><span class="n">06</span> Sentiment</div>
+    <div class="tab" data-panel="ask"><span class="n">07</span> Ask The Data</div>
+  </div>
+</div>
+
+<!-- ================= OVERVIEW ================= -->
+<div class="panel active" id="overview">
+  <h2>Overview &amp; Trends</h2>
+  <div class="sub">General tournament statistics, and how the game itself has shifted since 1930 — fewer goals per match, far bigger crowds.</div>
+
+  <div class="grid-3" style="margin-bottom:22px;">
+    <div class="stat-card"><div class="v">3.24</div><div class="l">Goals / Match — 1930</div></div>
+    <div class="stat-card"><div class="v">2.69</div><div class="l">Goals / Match — 2022</div></div>
+    <div class="stat-card"><div class="v">3.4M+</div><div class="l">Total Cumulative Attendance</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Goals per Match by Tournament <span class="tag">avg, per game</span></h3>
+      <canvas id="goalsChart" height="220"></canvas>
+    </div>
+    <div class="card">
+      <h3>Average Attendance Growth <span class="tag">thousands</span></h3>
+      <canvas id="attendanceChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:22px;">
+    <h3>Every Tournament, 1930–2026 <span class="tag">host · winner · runner-up · third · final score</span></h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Year</th><th>Host</th><th>Winner</th><th>Runner-up</th><th>Third</th><th>Final</th><th>Teams</th></tr></thead>
+        <tbody id="tournamentsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SCORERS ================= -->
+<div class="panel" id="scorers">
+  <h2>Top Scorers &amp; Rivalries</h2>
+  <div class="sub">All-time leading scorers across tournament history, individual honors, and head-to-head records between the sport's fiercest rivals.</div>
+
+  <div class="card" style="margin-bottom:22px; border-color:var(--turf);">
+    <h3>2026 Golden Boot Race <span class="tag" id="liveAsOf"></span></h3>
+    <div id="liveRaceList"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>All-Time Top Scorers <span class="tag">career WC goals, as of Jul 2026</span></h3>
+      <table>
+        <thead><tr><th>Player</th><th>Nation</th><th>Goals</th><th></th></tr></thead>
+        <tbody id="scorersBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Historic Rivalries <span class="tag">all-time W–D–L</span></h3>
+      <div id="rivalryList"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:22px;">
+    <h3>Golden Ball Winners <span class="tag">best player of the tournament, 1982–2022</span></h3>
+    <table>
+      <thead><tr><th>Year</th><th>Player</th><th>Nation</th></tr></thead>
+      <tbody id="goldenBallBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:22px;">
+    <h3>Top Scorer of Every Tournament <span class="tag">Golden Boot, 1930–2022</span></h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Year</th><th>Player</th><th>Nation</th><th>Goals</th></tr></thead>
+        <tbody id="goldenBootByYearBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:22px;">
+    <h3>Player Profiles <span class="tag">a few of the tournament's defining careers</span></h3>
+    <div class="grid-3" id="legendList"></div>
+  </div>
+</div>
+
+<!-- ================= PREDICTOR ================= -->
+<div class="panel" id="predictor">
+  <h2>Match Predictor</h2>
+  <div class="sub">A simplified attack/defense-rating model to demo the interaction. The real build trains a Random Forest in scikit-learn on historical match features — this browser version uses a lightweight formula so it runs without a backend.</div>
+
+  <div class="card">
+    <div class="vs-row">
+      <div>
+        <label>Team A</label>
+        <select id="teamA"></select>
+      </div>
+      <div class="vs">VS</div>
+      <div>
+        <label>Team B</label>
+        <select id="teamB"></select>
+      </div>
+    </div>
+    <div style="margin-top:18px;">
+      <button class="btn" id="simulateBtn">Simulate Match</button>
+    </div>
+
+    <div class="prob-result" id="probResult" style="display:none;">
+      <div class="prob-bar-row">
+        <div class="name" id="pctNameA"></div>
+        <div class="track"><div class="fill" id="pctBarA"></div></div>
+        <div class="pct" id="pctValA"></div>
+      </div>
+      <div class="prob-bar-row">
+        <div class="name">Draw</div>
+        <div class="track"><div class="fill" id="pctBarD" style="background:linear-gradient(90deg,var(--muted),var(--chalk));"></div></div>
+        <div class="pct" id="pctValD"></div>
+      </div>
+      <div class="prob-bar-row">
+        <div class="name" id="pctNameB"></div>
+        <div class="track"><div class="fill" id="pctBarB" style="background:linear-gradient(90deg,var(--red-card),#e37a70);"></div></div>
+        <div class="pct" id="pctValB"></div>
+      </div>
+
+      <div class="scoreline">
+        <div class="sl-num" id="scoreOut">— : —</div>
+        <div class="sl-lbl">Simulated Scoreline</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================= WHAT IF ================= -->
+<div class="panel" id="whatif">
+<h2>What If? Simulator</h2>
+<div class="sub">Hypothetical scenarios grounded in the real winners, scorers, and finals data from the other tabs — illustrative "what if the history books read differently" estimates, not a live model.</div>
+<div class="card">
+<label>Scenario</label>
+<select id="whatIfSelect"></select>
+<div style="margin-top:18px"><button class="btn" id="runWhatIf">Run Simulation</button></div>
+<div id="whatIfResult" style="margin-top:22px; padding:20px; background:var(--surface-2); border-radius:10px;">
+  <div class="whatif-header"><span class="wname">Choose a scenario above</span><span class="wbadge">Simulation Result</span></div>
+  <div class="whatif-note">Pick one of the scenarios from the dropdown and hit "Run Simulation" to see an illustrative before/after comparison, pulled from the same dataset powering the rest of this dashboard.</div>
+</div>
+</div>
+</div>
+
+<!-- ================= CLUSTERS ================= -->
+<div class="panel" id="clusters">
+  <h2>Team Clusters</h2>
+  <div class="sub">Nations grouped by playing style using attack rating (x-axis) vs. defense rating (y-axis) — a KMeans-style segmentation into four archetypes.</div>
+
+  <div class="card">
+    <h3>Playing Style Map <span class="tag">attack vs. defense rating</span></h3>
+    <canvas id="clusterChart" height="260"></canvas>
+    <div class="cluster-legend">
+      <div class="chip"><span class="sw" style="background:var(--gold);"></span> Elite — high attack, high defense</div>
+      <div class="chip"><span class="sw" style="background:var(--turf-bright);"></span> Attackers — high attack, leaky defense</div>
+      <div class="chip"><span class="sw" style="background:#7aa7d6;"></span> Grinders — modest attack, disciplined defense</div>
+      <div class="chip"><span class="sw" style="background:var(--muted);"></span> Developing — building on both ends</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SENTIMENT ================= -->
+<div class="panel" id="sentiment">
+  <h2>Sentiment Analysis</h2>
+  <div class="sub">Quantifying the emotional tone of iconic World Cup moments, based on paraphrased match narration rather than exact broadcast quotes.</div>
+  <div id="sentimentList"></div>
+</div>
+
+<!-- ================= ASK ================= -->
+<div class="panel" id="ask">
+  <h2>Ask The Data</h2>
+  <div class="sub">Chat with the dataset in plain English. A rule-based intent parser matches your question to a pre-built query — the same idea as translating intent into SQL, wrapped in a chat interface.</div>
+
+  <div class="chip-row">
+    <div class="chip" data-q="who has won the most world cups?">most world cups?</div>
+    <div class="chip" data-q="who is the top scorer of all time?">top scorer of all time?</div>
+    <div class="chip" data-q="who won in 2014?">who won in 2014?</div>
+    <div class="chip" data-q="which team is the grinder?">who's a "grinder" team?</div>
+    <div class="chip" data-q="brazil vs argentina head to head">brazil vs argentina head-to-head</div>
+    <div class="chip" data-q="what's the average attendance?">average attendance?</div>
+    <div class="chip" data-q="who won the golden ball in 2018?">golden ball 2018?</div>
+    <div class="chip" data-q="who was runner up in 1990?">runner-up in 1990?</div>
+    <div class="chip" data-q="tell me about the 1970 world cup">tell me about 1970</div>
+    <div class="chip" data-q="tell me about messi">tell me about Messi</div>
+  </div>
+
+  <div class="chat-shell">
+    <div class="chat-head">
+      <div class="avatar">⚽</div>
+      <div class="who">Data Bot</div>
+      <div class="status"><span class="pulse"></span>Online · Rule-based</div>
+    </div>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-input-row">
+      <input type="text" id="askInput" placeholder="Ask about a year, team, scorer, or rivalry…">
+      <button class="send-btn" id="askBtn" aria-label="Send">➤</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  BUILT WITH PANDAS · SCIKIT-LEARN · CHART.JS &nbsp;·&nbsp; <span class="flag">DEMO DATASET — ILLUSTRATIVE, NOT LIVE-SOURCED</span> &nbsp;·&nbsp; SWAP IN YOUR OWN 1930–2022 CSV TO POWER THIS FOR REAL
+</footer>
+
+<script>
+/* ============ DATA ============ */
+const winners = {
+  1930:"Uruguay",1934:"Italy",1938:"Italy",1950:"Uruguay",1954:"West Germany",
+  1958:"Brazil",1962:"Brazil",1966:"England",1970:"Brazil",1974:"West Germany",
+  1978:"Argentina",1982:"Italy",1986:"Argentina",1990:"West Germany",1994:"Brazil",
+  1998:"France",2002:"Brazil",2006:"Italy",2010:"Spain",2014:"Germany",2018:"France",2022:"Argentina"
+};
+
+// Full tournament-by-tournament record: host, winner, runner-up, third place, final score, scale
+const tournaments = [
+  {year:1930, host:"Uruguay", winner:"Uruguay", runnerUp:"Argentina", third:null, finalScore:"4–2", teams:13, matches:18, goals:70, attendanceK:24},
+  {year:1934, host:"Italy", winner:"Italy", runnerUp:"Czechoslovakia", third:"Germany", finalScore:"2–1 (aet)", teams:16, matches:17, goals:70, attendanceK:23},
+  {year:1938, host:"France", winner:"Italy", runnerUp:"Hungary", third:"Brazil", finalScore:"4–2", teams:15, matches:18, goals:84, attendanceK:20},
+  {year:1950, host:"Brazil", winner:"Uruguay", runnerUp:"Brazil", third:"Sweden", finalScore:"2–1 (final group match)", teams:13, matches:22, goals:88, attendanceK:46},
+  {year:1954, host:"Switzerland", winner:"West Germany", runnerUp:"Hungary", third:"Austria", finalScore:"3–2", teams:16, matches:26, goals:140, attendanceK:34},
+  {year:1958, host:"Sweden", winner:"Brazil", runnerUp:"Sweden", third:"France", finalScore:"5–2", teams:16, matches:35, goals:126, attendanceK:23},
+  {year:1962, host:"Chile", winner:"Brazil", runnerUp:"Czechoslovakia", third:"Chile", finalScore:"3–1", teams:16, matches:32, goals:89, attendanceK:28},
+  {year:1966, host:"England", winner:"England", runnerUp:"West Germany", third:"Portugal", finalScore:"4–2 (aet)", teams:16, matches:32, goals:89, attendanceK:47},
+  {year:1970, host:"Mexico", winner:"Brazil", runnerUp:"Italy", third:"West Germany", finalScore:"4–1", teams:16, matches:32, goals:95, attendanceK:50},
+  {year:1974, host:"West Germany", winner:"West Germany", runnerUp:"Netherlands", third:"Poland", finalScore:"2–1", teams:16, matches:38, goals:97, attendanceK:53},
+  {year:1978, host:"Argentina", winner:"Argentina", runnerUp:"Netherlands", third:"Brazil", finalScore:"3–1 (aet)", teams:16, matches:38, goals:102, attendanceK:41},
+  {year:1982, host:"Spain", winner:"Italy", runnerUp:"West Germany", third:"Poland", finalScore:"3–1", teams:24, matches:52, goals:146, attendanceK:40},
+  {year:1986, host:"Mexico", winner:"Argentina", runnerUp:"West Germany", third:"France", finalScore:"3–2", teams:24, matches:52, goals:132, attendanceK:46},
+  {year:1990, host:"Italy", winner:"West Germany", runnerUp:"Argentina", third:"Italy", finalScore:"1–0", teams:24, matches:52, goals:115, attendanceK:48},
+  {year:1994, host:"United States", winner:"Brazil", runnerUp:"Italy", third:"Sweden", finalScore:"0–0 (3–2 pens)", teams:24, matches:52, goals:141, attendanceK:69},
+  {year:1998, host:"France", winner:"France", runnerUp:"Brazil", third:"Croatia", finalScore:"3–0", teams:32, matches:64, goals:171, attendanceK:44},
+  {year:2002, host:"South Korea / Japan", winner:"Brazil", runnerUp:"Germany", third:"Turkey", finalScore:"2–0", teams:32, matches:64, goals:161, attendanceK:43},
+  {year:2006, host:"Germany", winner:"Italy", runnerUp:"France", third:"Germany", finalScore:"1–1 (5–3 pens)", teams:32, matches:64, goals:147, attendanceK:52},
+  {year:2010, host:"South Africa", winner:"Spain", runnerUp:"Netherlands", third:"Germany", finalScore:"1–0 (aet)", teams:32, matches:64, goals:145, attendanceK:49},
+  {year:2014, host:"Brazil", winner:"Germany", runnerUp:"Argentina", third:"Netherlands", finalScore:"1–0 (aet)", teams:32, matches:64, goals:171, attendanceK:53},
+  {year:2018, host:"Russia", winner:"France", runnerUp:"Croatia", third:"Belgium", finalScore:"4–2", teams:32, matches:64, goals:169, attendanceK:47},
+  {year:2022, host:"Qatar", winner:"Argentina", runnerUp:"France", third:"Croatia", finalScore:"3–3 (4–2 pens)", teams:32, matches:64, goals:172, attendanceK:51},
+  {year:2026, host:"USA / Canada / Mexico", winner:null, runnerUp:null, third:null, finalScore:"In progress — final Jul 19, 2026", teams:48, matches:104, goals:null, attendanceK:null},
+];
+
+const goalsPerMatch = {
+  1930:3.9,1938:4.7,1950:4.0,1958:3.6,1966:2.8,1974:2.6,1982:2.8,1990:2.2,1998:2.7,2006:2.3,2014:2.7,2022:2.7
+};
+const attendanceThousands = {
+  1930:24,1938:20,1950:46,1958:23,1966:47,1974:53,1982:40,1990:48,1998:44,2006:52,2014:53,2022:53
+};
+
+const scorers = [
+  {name:"Lionel Messi", nation:"Argentina", goals:21},
+  {name:"Kylian Mbappé", nation:"France", goals:20},
+  {name:"Miroslav Klose", nation:"Germany", goals:16},
+  {name:"Ronaldo Nazário", nation:"Brazil", goals:15},
+  {name:"Gerd Müller", nation:"West Germany", goals:14},
+  {name:"Just Fontaine", nation:"France", goals:13},
+  {name:"Harry Kane", nation:"England", goals:13},
+  {name:"Pelé", nation:"Brazil", goals:12},
+  {name:"Sándor Kocsis", nation:"Hungary", goals:11},
+  {name:"Jürgen Klinsmann", nation:"Germany", goals:11},
+  {name:"Gabriel Batistuta", nation:"Argentina", goals:10},
+  {name:"Thomas Müller", nation:"Germany", goals:10},
+];
+
+// Golden Ball (best player of the tournament) winners since the award began in 1982
+const goldenBallWinners = [
+  {year:1982, player:"Paolo Rossi", nation:"Italy"},
+  {year:1986, player:"Diego Maradona", nation:"Argentina"},
+  {year:1990, player:"Salvatore Schillaci", nation:"Italy"},
+  {year:1994, player:"Romário", nation:"Brazil"},
+  {year:1998, player:"Ronaldo Nazário", nation:"Brazil"},
+  {year:2002, player:"Oliver Kahn", nation:"Germany"},
+  {year:2006, player:"Zinedine Zidane", nation:"France"},
+  {year:2010, player:"Diego Forlán", nation:"Uruguay"},
+  {year:2014, player:"Lionel Messi", nation:"Argentina"},
+  {year:2018, player:"Luka Modrić", nation:"Croatia"},
+  {year:2022, player:"Lionel Messi", nation:"Argentina"},
+];
+
+// Live snapshot of the 2026 Golden Boot race — tournament in progress, updates daily
+const liveGoldenBoot2026 = {
+  asOf: "July 4, 2026 — Round of 16 approaching, final on July 19",
+  standings: [
+    {name:"Lionel Messi", nation:"Argentina", goals:8},
+    {name:"Kylian Mbappé", nation:"France", goals:8},
+    {name:"Erling Haaland", nation:"Norway", goals:7},
+    {name:"Harry Kane", nation:"England", goals:6},
+    {name:"Ousmane Dembélé", nation:"France", goals:5},
+  ]
+};
+
+// Short profiles on a handful of the sport's most decorated individual players
+// The leading goalscorer of every individual tournament, 1930-2022 (some years were shared)
+const goldenBootByYear = [
+  {year:1930, player:"Guillermo Stábile", nation:"Argentina", goals:8},
+  {year:1934, player:"Oldřich Nejedlý", nation:"Czechoslovakia", goals:5},
+  {year:1938, player:"Leônidas", nation:"Brazil", goals:7},
+  {year:1950, player:"Ademir", nation:"Brazil", goals:9},
+  {year:1954, player:"Sándor Kocsis", nation:"Hungary", goals:11},
+  {year:1958, player:"Just Fontaine", nation:"France", goals:13},
+  {year:1962, player:"Garrincha (shared, 6 players)", nation:"Brazil", goals:4},
+  {year:1966, player:"Eusébio", nation:"Portugal", goals:9},
+  {year:1970, player:"Gerd Müller", nation:"West Germany", goals:10},
+  {year:1974, player:"Grzegorz Lato", nation:"Poland", goals:7},
+  {year:1978, player:"Mario Kempes", nation:"Argentina", goals:6},
+  {year:1982, player:"Paolo Rossi", nation:"Italy", goals:6},
+  {year:1986, player:"Gary Lineker", nation:"England", goals:6},
+  {year:1990, player:"Salvatore Schillaci", nation:"Italy", goals:6},
+  {year:1994, player:"Oleg Salenko & Hristo Stoichkov (shared)", nation:"Russia / Bulgaria", goals:6},
+  {year:1998, player:"Davor Šuker", nation:"Croatia", goals:6},
+  {year:2002, player:"Ronaldo Nazário", nation:"Brazil", goals:8},
+  {year:2006, player:"Miroslav Klose", nation:"Germany", goals:5},
+  {year:2010, player:"Thomas Müller", nation:"Germany", goals:5},
+  {year:2014, player:"James Rodríguez", nation:"Colombia", goals:6},
+  {year:2018, player:"Harry Kane", nation:"England", goals:6},
+  {year:2022, player:"Kylian Mbappé", nation:"France", goals:8},
+];
+
+const legends = [
+  {name:"Pelé", nation:"Brazil", years:"1958–1970", blurb:"The only player to win three World Cups, breaking through as a 17-year-old in 1958 and anchoring Brazil's golden generation through 1970."},
+  {name:"Diego Maradona", nation:"Argentina", years:"1986", blurb:"Carried Argentina to the 1986 title almost single-handedly, producing two of the tournament's most debated and most celebrated goals in the same match."},
+  {name:"Zinedine Zidane", nation:"France", years:"1998–2006", blurb:"Scored twice in the 1998 final to deliver France's first title, then returned in 2006 to win the Golden Ball despite the final ending in his sending-off."},
+  {name:"Lionel Messi", nation:"Argentina", years:"2006–2026", blurb:"The tournament's all-time leading scorer as of 2026, and the only two-time Golden Ball winner, finally lifting the trophy itself in 2022."},
+  {name:"Kylian Mbappé", nation:"France", years:"2018–2026", blurb:"A World Cup winner at 19 in 2018 and scorer of a final hat-trick in 2022 — now closing in on the tournament's all-time scoring record."},
+  {name:"Ronaldo Nazário", nation:"Brazil", years:"1994–2006", blurb:"Overcame a pre-final medical scare in 1998 to become the 2002 tournament's Golden Boot winner and a two-time World Cup champion."},
+  {name:"Cristiano Ronaldo", nation:"Portugal", years:"2006–2026", blurb:"The only player to score in six different World Cups, and — as of 2026 — the oldest player ever to score in the tournament, doing so in his fifth and likely final appearance."},
+];
+
+const rivalries = [
+  {a:"Brazil", b:"Argentina", w:22, d:18, l:20},
+  {a:"Germany", b:"Netherlands", w:16, d:12, l:9},
+  {a:"England", b:"Germany", w:14, d:8, l:16},
+  {a:"Argentina", b:"England", w:6, d:2, l:5},
+];
+
+// attack rating, defense rating (higher defense = fewer conceded, i.e. stronger)
+const teams = [
+  {name:"Brazil", atk:92, def:78, cluster:"Elite"},
+  {name:"Germany", atk:88, def:85, cluster:"Elite"},
+  {name:"Argentina", atk:89, def:80, cluster:"Elite"},
+  {name:"France", atk:90, def:82, cluster:"Elite"},
+  {name:"Spain", atk:87, def:70, cluster:"Attackers"},
+  {name:"Netherlands", atk:86, def:68, cluster:"Attackers"},
+  {name:"Portugal", atk:84, def:66, cluster:"Attackers"},
+  {name:"Belgium", atk:83, def:65, cluster:"Attackers"},
+  {name:"Italy", atk:68, def:88, cluster:"Grinders"},
+  {name:"Uruguay", atk:65, def:84, cluster:"Grinders"},
+  {name:"Croatia", atk:70, def:80, cluster:"Grinders"},
+  {name:"England", atk:74, def:76, cluster:"Grinders"},
+  {name:"Switzerland", atk:64, def:78, cluster:"Grinders"},
+  {name:"Japan", atk:58, def:60, cluster:"Developing"},
+  {name:"Morocco", atk:56, def:64, cluster:"Developing"},
+  {name:"Ghana", atk:55, def:52, cluster:"Developing"},
+  {name:"USA", atk:57, def:58, cluster:"Developing"},
+  {name:"Norway", atk:66, def:54, cluster:"Attackers"},
+  {name:"Senegal", atk:60, def:57, cluster:"Developing"},
+  {name:"Canada", atk:54, def:56, cluster:"Developing"},
+  {name:"Colombia", atk:68, def:59, cluster:"Attackers"},
+];
+
+const clusterColors = { Elite:"#d8b463", Attackers:"#6fd99a", Grinders:"#7aa7d6", Developing:"#8fa79a" };
+
+const moments = [
+  {match:"England 4–2 West Germany", year:1966, note:"A late equalizer forces extra time before the hosts pull away, and the commentary swells from tension into pure disbelief as the trophy is confirmed.", sentiment:0.82},
+  {match:"Italy 1–1 Brazil (pens)", year:1994, note:"A tense, error-strewn shootout described in clipped, anxious phrasing — the tone stays guarded even as the outcome is sealed.", sentiment:0.05},
+  {match:"Germany 7–1 Brazil", year:2014, note:"Commentary shifts from startled to almost sympathetic as the hosts are dismantled in front of their own crowd.", sentiment:-0.55},
+  {match:"Argentina 3–3 France (pens)", year:2022, note:"Breathless, back-and-forth narration across two comebacks, closing on outright euphoria at the final penalty.", sentiment:0.91},
+];
+
+/* ============ TAB SWITCHING ============ */
+
+document.querySelectorAll('.tab').forEach(tab => {
+
+    tab.addEventListener('click', () => {
+
+        document.querySelectorAll('.tab').forEach(t =>
+            t.classList.remove('active')
+        );
+
+        document.querySelectorAll('.panel').forEach(p =>
+            p.classList.remove('active')
+        );
+
+        tab.classList.add('active');
+
+        const panel = document.getElementById(tab.dataset.panel);
+
+        if (panel) panel.classList.add('active');
+
+    });
+
+});
+
+/* ---- Hero scoreboard count-up ---- */
+document.querySelectorAll('.scoreboard .num').forEach(el=>{
+  const target = parseInt(el.dataset.count,10);
+  let cur = 0;
+  const step = Math.max(1, Math.round(target/40));
+  const t = setInterval(()=>{
+    cur += step;
+    if(cur>=target){ cur = target; clearInterval(t); }
+    el.textContent = cur.toLocaleString();
+  }, 25);
+});
+
+/* ============ CHARTS ============ */
+Chart.defaults.color = "#8fa79a";
+Chart.defaults.font.family = "JetBrains Mono";
+Chart.defaults.borderColor = "rgba(237,239,231,0.08)";
+
+new Chart(document.getElementById('goalsChart'), {
+  type:'line',
+  data:{
+    labels:Object.keys(goalsPerMatch),
+    datasets:[{
+      data:Object.values(goalsPerMatch),
+      borderColor:"#6fd99a", backgroundColor:"rgba(111,217,154,0.12)",
+      fill:true, tension:0.35, pointRadius:3, pointBackgroundColor:"#6fd99a"
+    }]
+  },
+  options:{ plugins:{legend:{display:false}}, scales:{ y:{ suggestedMin:1.5 } } }
+});
+
+new Chart(document.getElementById('attendanceChart'), {
+  type:'bar',
+  data:{
+    labels:Object.keys(attendanceThousands),
+    datasets:[{
+      data:Object.values(attendanceThousands),
+      backgroundColor:"#d8b463"
+    }]
+  },
+  options:{ plugins:{legend:{display:false}} }
+});
+
+new Chart(document.getElementById('clusterChart'), {
+  type:'scatter',
+  data:{
+    datasets: Object.keys(clusterColors).map(c=>({
+      label:c,
+      data: teams.filter(t=>t.cluster===c).map(t=>({x:t.atk,y:t.def, label:t.name})),
+      backgroundColor: clusterColors[c],
+      pointRadius:7
+    }))
+  },
+  options:{
+    plugins:{
+      legend:{ display:false },
+      tooltip:{ callbacks:{ label: ctx => ctx.raw.label + " — atk " + ctx.raw.x + " / def " + ctx.raw.y } }
+    },
+    scales:{
+      x:{ title:{ display:true, text:'Attack Rating', color:"#8fa79a" }, min:45, max:100 },
+      y:{ title:{ display:true, text:'Defense Rating', color:"#8fa79a" }, min:45, max:100 }
+    }
+  }
+});
+
+/* ============ TOURNAMENTS HISTORY TABLE ============ */
+document.getElementById('tournamentsBody').innerHTML = tournaments.map(t=>`
+  <tr>
+    <td class="mono">${t.year}</td>
+    <td style="color:var(--muted)">${t.host}</td>
+    <td>${t.winner ?? '<span style="color:var(--muted)">TBD</span>'}</td>
+    <td style="color:var(--muted)">${t.runnerUp ?? '—'}</td>
+    <td style="color:var(--muted)">${t.third ?? '—'}</td>
+    <td class="mono" style="font-size:12px;">${t.finalScore}</td>
+    <td class="mono">${t.teams}</td>
+  </tr>
+`).join('');
+
+/* ============ SCORERS TABLE ============ */
+const maxGoals = Math.max(...scorers.map(s=>s.goals));
+document.getElementById('scorersBody').innerHTML = scorers.map(s=>`
+  <tr>
+    <td>${s.name}</td>
+    <td style="color:var(--muted)">${s.nation}</td>
+    <td class="mono">${s.goals}</td>
+    <td style="width:120px;"><div class="bar-track"><div class="bar-fill" style="width:${(s.goals/maxGoals*100).toFixed(0)}%"></div></div></td>
+  </tr>
+`).join('');
+
+/* ============ LIVE 2026 GOLDEN BOOT RACE ============ */
+document.getElementById('liveAsOf').textContent = "as of " + liveGoldenBoot2026.asOf;
+document.getElementById('liveRaceList').innerHTML = liveGoldenBoot2026.standings.map((p,i)=>`
+  <div class="live-row">
+    <span class="rank">${i+1}</span>
+    <span class="pname">${p.name}<span class="pnation">${p.nation}</span></span>
+    <span class="pgoals">${p.goals}</span>
+  </div>
+`).join('');
+
+/* ============ GOLDEN BALL WINNERS ============ */
+document.getElementById('goldenBallBody').innerHTML = goldenBallWinners.map(g=>`
+  <tr><td class="mono">${g.year}</td><td>${g.player}</td><td style="color:var(--muted)">${g.nation}</td></tr>
+`).join('');
+
+/* ============ GOLDEN BOOT (TOP SCORER PER TOURNAMENT) ============ */
+document.getElementById('goldenBootByYearBody').innerHTML = goldenBootByYear.map(g=>`
+  <tr><td class="mono">${g.year}</td><td>${g.player}</td><td style="color:var(--muted)">${g.nation}</td><td class="mono">${g.goals}</td></tr>
+`).join('');
+
+/* ============ PLAYER LEGEND PROFILES ============ */
+document.getElementById('legendList').innerHTML = legends.map(l=>`
+  <div class="legend-card">
+    <div class="lname">${l.name}</div>
+    <div class="lmeta">${l.nation} · ${l.years}</div>
+    <p>${l.blurb}</p>
+  </div>
+`).join('');
+
+/* ============ RIVALRIES ============ */
+document.getElementById('rivalryList').innerHTML = rivalries.map(r=>{
+  const total = r.w+r.d+r.l;
+  return `
+  <div class="rivalry">
+    <div class="teams"><span>${r.a}</span><span style="color:var(--muted)">vs</span><span>${r.b}</span></div>
+    <div class="wdl">
+      <div style="width:${r.w/total*100}%"></div>
+      <div style="width:${r.d/total*100}%"></div>
+      <div style="width:${r.l/total*100}%"></div>
+    </div>
+    <div class="legend"><span>${r.a} W ${r.w}</span><span>Draw ${r.d}</span><span>${r.b} W ${r.l}</span></div>
+  </div>`;
+}).join('');
+
+/* ============ PREDICTOR ============ */
+const teamA = document.getElementById('teamA');
+const teamB = document.getElementById('teamB');
+teams.forEach(t=>{
+  teamA.innerHTML += `<option value="${t.name}">${t.name}</option>`;
+  teamB.innerHTML += `<option value="${t.name}">${t.name}</option>`;
+});
+teamB.selectedIndex = 1;
+
+document.getElementById('simulateBtn').addEventListener('click', ()=>{
+  const a = teams.find(t=>t.name===teamA.value);
+  const b = teams.find(t=>t.name===teamB.value);
+
+  const strengthA = a.atk*0.6 + a.def*0.4;
+  const strengthB = b.atk*0.6 + b.def*0.4;
+  const diff = strengthA - strengthB;
+
+  // logistic-ish split into win/draw/loss
+  let pA = 1/(1+Math.exp(-diff/12));
+  let pB = 1 - pA;
+  let pDraw = 0.24 * (1 - Math.abs(diff)/60);
+  pDraw = Math.max(0.08, pDraw);
+  pA = pA*(1-pDraw); pB = pB*(1-pDraw);
+  const sum = pA+pB+pDraw;
+  pA/=sum; pB/=sum; pDraw/=sum;
+
+  document.getElementById('pctNameA').textContent = a.name;
+  document.getElementById('pctNameB').textContent = b.name;
+  document.getElementById('pctBarA').style.width = (pA*100).toFixed(0)+'%';
+  document.getElementById('pctBarD').style.width = (pDraw*100).toFixed(0)+'%';
+  document.getElementById('pctBarB').style.width = (pB*100).toFixed(0)+'%';
+  document.getElementById('pctValA').textContent = (pA*100).toFixed(0)+'%';
+  document.getElementById('pctValD').textContent = (pDraw*100).toFixed(0)+'%';
+  document.getElementById('pctValB').textContent = (pB*100).toFixed(0)+'%';
+
+  const goalsA = Math.max(0, Math.round((a.atk-b.def)/28 + Math.random()*1.4));
+  const goalsB = Math.max(0, Math.round((b.atk-a.def)/28 + Math.random()*1.4));
+  document.getElementById('scoreOut').textContent = `${goalsA} : ${goalsB}`;
+  document.getElementById('probResult').style.display = 'block';
+});
+
+/* ============ SENTIMENT ============ */
+document.getElementById('sentimentList').innerHTML = moments.map(m=>{
+  const pct = ((m.sentiment+1)/2*100).toFixed(0);
+  const color = m.sentiment>0.3 ? "#6fd99a" : m.sentiment<-0.2 ? "#c1443c" : "#e4c049";
+  const tone = m.sentiment>0.3 ? "Positive" : m.sentiment<-0.2 ? "Negative" : "Mixed / Neutral";
+  return `
+  <div class="quote-card">
+    <div class="meta"><span class="match">${m.match}</span><span class="year">${m.year}</span></div>
+    <p>${m.note}</p>
+    <div class="sent-gauge"><div class="fill" style="width:${pct}%; background:${color};"></div></div>
+    <div class="sent-label"><span>${tone}</span><span>score ${m.sentiment.toFixed(2)}</span></div>
+  </div>`;
+}).join('');
+
+/* ============ ASK THE DATA — CHAT BOT ============ */
+
+// Returns {answer, tag} — tag is a short label showing which "query" fired, mimicking intent-to-SQL routing.
+function countTitles(nation){
+  return Object.values(winners).filter(w=>w===nation).length;
+}
+function findTeam(s){ return teams.find(t => s.includes(t.name.toLowerCase())); }
+function findScorer(s){ return scorers.find(sc => s.includes(sc.name.toLowerCase()) || s.includes(sc.name.toLowerCase().split(' ').pop())); }
+function findLegend(s){ return legends.find(l => s.includes(l.name.toLowerCase()) || s.includes(l.name.toLowerCase().split(' ').pop())); }
+
+function resolveAnswer(q){
+  const s = q.toLowerCase();
+  const yearMatch = s.match(/(19|20)\d{2}/);
+
+  if (s.includes("most world cup") || s.includes("most titles") || (s.includes("most") && s.includes("win") && !findTeam(s))) {
+    return { answer:"Brazil have won the most World Cups, with 5 titles (1958, 1962, 1970, 1994, 2002), followed by Germany and Italy with 4 each.",
+      tag:"SELECT nation, COUNT(*) FROM winners GROUP BY nation ORDER BY COUNT(*) DESC" };
+  }
+  if ((s.includes("how many") && (s.includes("title") || s.includes("cup") || s.includes("win"))) && findTeam(s)) {
+    const t = findTeam(s);
+    const n = countTitles(t.name);
+    return { answer: n>0 ? `${t.name} have won the World Cup ${n} time(s) in this dataset's winner history.` : `${t.name} haven't won the World Cup in the years tracked here — they're clustered as "${t.cluster}" by playing style instead.`,
+      tag:`SELECT COUNT(*) FROM winners WHERE nation = '${t.name}'` };
+  }
+  if ((s.includes("top scorer") || s.includes("most goals in") || s.includes("golden boot")) && yearMatch && goldenBootByYear.find(g=>g.year==yearMatch[0])) {
+    const g = goldenBootByYear.find(g=>g.year==yearMatch[0]);
+    return { answer:`The top scorer at the ${g.year} World Cup was ${g.player} (${g.nation}) with ${g.goals} goals.`,
+      tag:`SELECT player, goals FROM golden_boot WHERE year = ${g.year}` };
+  }
+  if (s.includes("top scorer") || (s.includes("most goals") && !yearMatch)) {
+    return { answer:`The all-time World Cup top scorer is ${scorers[0].name} (${scorers[0].nation}) with ${scorers[0].goals} goals, just ahead of ${scorers[1].name} on ${scorers[1].goals}.`,
+      tag:"SELECT name, nation, goals FROM scorers ORDER BY goals DESC LIMIT 1" };
+  }
+  if (yearMatch && tournaments.find(t=>t.year==yearMatch[0])) {
+    const t = tournaments.find(t=>t.year==yearMatch[0]);
+    if (s.includes("runner") || s.includes("second place") || s.includes("lost the final")) {
+      return { answer: t.runnerUp ? `${t.runnerUp} were runners-up in ${t.year}, losing ${t.finalScore} to ${t.winner}.` : `The ${t.year} tournament is still in progress — no runner-up yet.`,
+        tag:`SELECT runner_up FROM tournaments WHERE year = ${t.year}` };
+    }
+    if (s.includes("third") || s.includes("bronze")) {
+      return { answer: t.third ? `${t.third} finished third in ${t.year}.` : (t.year===1930 ? "1930 had no third-place match — it was a straight knockout to the final." : `No third-place data available for ${t.year} yet.`),
+        tag:`SELECT third FROM tournaments WHERE year = ${t.year}` };
+    }
+    if (s.includes("host") || s.includes("where was") || s.includes("held in")) {
+      return { answer:`The ${t.year} World Cup was hosted by ${t.host}.`, tag:`SELECT host FROM tournaments WHERE year = ${t.year}` };
+    }
+    if (s.includes("final score") || s.includes("score in the final") || s.includes("how many goals in the final")) {
+      return { answer: t.winner ? `The ${t.year} final finished ${t.finalScore}: ${t.winner} beat ${t.runnerUp}.` : `The ${t.year} final hasn't been played yet — scheduled for July 19, 2026.`,
+        tag:`SELECT final_score FROM tournaments WHERE year = ${t.year}` };
+    }
+    if (s.includes("how many team") || s.includes("teams played") || s.includes("teams competed")) {
+      return { answer:`${t.teams} teams competed at the ${t.year} World Cup, playing ${t.matches} matches.`, tag:`SELECT teams, matches FROM tournaments WHERE year = ${t.year}` };
+    }
+    if (s.includes("tell me about") || s.includes("summary") || s.includes("what happened")) {
+      const summary = t.winner
+        ? `${t.year} (hosted by ${t.host}): ${t.winner} won, beating ${t.runnerUp} ${t.finalScore}${t.third ? `, with ${t.third} taking third place` : ""}. ${t.teams} teams played ${t.matches} matches${t.goals ? ` for ${t.goals} goals` : ""}.`
+        : `${t.year} (hosted by ${t.host}) is currently in progress — 48 teams, 104 matches, final on July 19, 2026.`;
+      return { answer: summary, tag:`SELECT * FROM tournaments WHERE year = ${t.year}` };
+    }
+  }
+  if (yearMatch && winners[yearMatch[0]]) {
+    return { answer:`${winners[yearMatch[0]]} won the World Cup in ${yearMatch[0]}.`,
+      tag:`SELECT winner FROM tournaments WHERE year = ${yearMatch[0]}` };
+  }
+  if (s.includes("golden ball")) {
+    if (yearMatch && goldenBallWinners.find(g=>g.year==yearMatch[0])) {
+      const g = goldenBallWinners.find(g=>g.year==yearMatch[0]);
+      return { answer:`The Golden Ball (best player) in ${g.year} went to ${g.player} of ${g.nation}.`,
+        tag:`SELECT player FROM golden_ball WHERE year = ${g.year}` };
+    }
+    return { answer:"Lionel Messi is the only two-time Golden Ball winner (2014 and 2022). Other winners include Maradona (1986), Zidane (2006), and Modrić (2018).",
+      tag:"SELECT player, year FROM golden_ball ORDER BY year DESC" };
+  }
+  if (s.includes("golden boot") || (s.includes("2026") && (s.includes("scor") || s.includes("goal")))) {
+    const top = liveGoldenBoot2026.standings[0];
+    return { answer:`As of ${liveGoldenBoot2026.asOf}, ${top.name} (${top.nation}) leads the 2026 Golden Boot race with ${top.goals} goals. This is a live tournament in progress, so the standings change daily.`,
+      tag:"SELECT name, goals FROM live_2026_scorers ORDER BY goals DESC LIMIT 1" };
+  }
+  if (s.includes("grinder")) {
+    const g = teams.filter(t=>t.cluster==="Grinders").map(t=>t.name).join(", ");
+    return { answer:`Teams currently clustered as "Grinders" (modest attack, disciplined defense): ${g}.`,
+      tag:"SELECT name FROM teams WHERE cluster = 'Grinders'" };
+  }
+  if ((s.includes("elite") && s.includes("cluster")) || (s.includes("elite") && s.includes("team"))) {
+    const g = teams.filter(t=>t.cluster==="Elite").map(t=>t.name).join(", ");
+    return { answer:`Teams clustered as "Elite" (high attack, high defense): ${g}.`,
+      tag:"SELECT name FROM teams WHERE cluster = 'Elite'" };
+  }
+  if (s.includes("brazil") && s.includes("argentina")) {
+    const r = rivalries.find(r=>r.a==="Brazil");
+    return { answer:`Brazil vs Argentina all-time: Brazil ${r.w} wins, ${r.d} draws, Argentina ${r.l} wins.`,
+      tag:"SELECT * FROM head_to_head WHERE team_a='Brazil' AND team_b='Argentina'" };
+  }
+  const riv = rivalries.find(r => s.includes(r.a.toLowerCase()) && s.includes(r.b.toLowerCase()));
+  if (riv) {
+    return { answer:`${riv.a} vs ${riv.b} all-time: ${riv.a} ${riv.w} wins, ${riv.d} draws, ${riv.b} ${riv.l} wins.`,
+      tag:`SELECT * FROM head_to_head WHERE team_a='${riv.a}' AND team_b='${riv.b}'` };
+  }
+  if (s.includes("attendance")) {
+    return { answer:"Average attendance has grown from roughly 24,000 per match in 1930 to over 53,000 in recent tournaments — more than doubling over the dataset.",
+      tag:"SELECT year, AVG(attendance) FROM matches GROUP BY year" };
+  }
+  if (s.includes("goals per match") || s.includes("goals a match") || s.includes("scoring rate")) {
+    return { answer:"Goals per match have gradually declined — from 3.9 in 1930 to around 2.7 in recent tournaments, as defenses got more organized.",
+      tag:"SELECT year, AVG(goals) FROM matches GROUP BY year" };
+  }
+
+  const legend = findLegend(s);
+  if (legend) {
+    return { answer:`${legend.name} (${legend.nation}, ${legend.years}): ${legend.blurb}`,
+      tag:`SELECT * FROM legends WHERE name = '${legend.name}'` };
+  }
+  const scorer = findScorer(s);
+  if (scorer) {
+    const rank = scorers.indexOf(scorer)+1;
+    return { answer:`${scorer.name} (${scorer.nation}) has ${scorer.goals} World Cup goals — ranked #${rank} all-time in this dataset.`,
+      tag:`SELECT * FROM scorers WHERE name = '${scorer.name}'` };
+  }
+  const teamMentioned = findTeam(s);
+  if (teamMentioned) {
+    const n = countTitles(teamMentioned.name);
+    const titleLine = n>0 ? ` They've won the World Cup ${n} time(s) in this dataset.` : ``;
+    return { answer:`${teamMentioned.name} is clustered as "${teamMentioned.cluster}" — attack rating ${teamMentioned.atk}, defense rating ${teamMentioned.def}.${titleLine}`,
+      tag:`SELECT * FROM teams WHERE name = '${teamMentioned.name}'` };
+  }
+
+  if (s.includes("hello") || s.includes("hi ") || s === "hi" || s.includes("hey")) {
+    return { answer:"Hey! Ask me things like \"who won in 1998\", \"top scorer of all time\", \"how many titles has Italy won\", or just a player/team name like \"Zidane\" or \"Croatia\".", tag:null };
+  }
+
+  return { answer:"I couldn't match that to a known query yet — this bot only understands the patterns and entities it's been coded for (years, team names, player names, \"top scorer\", \"most titles\", rivalries, attendance). Try one of the suggestion chips above, or ask about a specific team or player by name.", tag:null };
+}
+
+const chatBody = document.getElementById('chatBody');
+
+function scrollChatToBottom(){
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+function addMessage(text, sender, tag){
+  const div = document.createElement('div');
+  div.className = 'msg ' + sender;
+  div.textContent = text;
+  if (tag){
+    const tagEl = document.createElement('span');
+    tagEl.className = 'tag-row';
+    tagEl.textContent = '↳ ' + tag;
+    div.appendChild(tagEl);
+  }
+  chatBody.appendChild(div);
+  scrollChatToBottom();
+}
+
+function showTyping(){
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  chatBody.appendChild(div);
+  scrollChatToBottom();
+}
+function hideTyping(){
+  const t = document.getElementById('typingIndicator');
+  if(t) t.remove();
+}
+
+async function sendMessage(q){
+
+    if(!q.trim()) return;
+
+    addMessage(q, "user");
+
+    document.getElementById("askInput").value = "";
+
+    showTyping();
+
+    try{
+
+        const response = await fetch("/api/chat",{
+
+            method:"POST",
+
+            headers:{
+                "Content-Type":"application/json"
+            },
+
+            body:JSON.stringify({
+                message:q
+            })
+
+        });
+
+        const data = await response.json();
+
+        hideTyping();
+
+        addMessage(data.answer,"bot");
+
+    }
+    catch(error){
+
+        hideTyping();
+
+        addMessage("Sorry, I couldn't connect to the AI.","bot");
+
+        console.error(error);
+
+    }
+
+}
+// opening greeting
+addMessage("Hi — I'm a rule-based query bot over the embedded World Cup dataset. Ask about winners, scorers, rivalries, attendance, or team playing styles.", 'bot');
+
+document.getElementById('askBtn').addEventListener('click', ()=>{
+  sendMessage(document.getElementById('askInput').value);
+});
+document.getElementById('askInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter') sendMessage(document.getElementById('askInput').value);
+});
+document.querySelectorAll('.chip[data-q]').forEach(c=>{
+  c.addEventListener('click', ()=> sendMessage(c.dataset.q));
+});
+
+/* ============ WHAT IF SIMULATOR ============ */
+// Pull real numbers from the dataset so the scenarios stay grounded
+const argTitlesReal = countTitles("Argentina");
+const gerTitlesReal = countTitles("Germany") + countTitles("West Germany");
+const braTitlesReal = countTitles("Brazil");
+const messiGoalsReal = scorers.find(s=>s.name==="Lionel Messi").goals;
+const mbappeGoalsReal = scorers.find(s=>s.name==="Kylian Mbappé").goals;
+const y2022 = tournaments.find(t=>t.year===2022);
+const y2014 = tournaments.find(t=>t.year===2014);
+const y1986 = tournaments.find(t=>t.year===1986);
+const y2006 = tournaments.find(t=>t.year===2006);
+const y2010 = tournaments.find(t=>t.year===2010);
+const y1990 = tournaments.find(t=>t.year===1990);
+
+const whatIfData = {
+  "Messi never played for Argentina": {
+    changes:[
+      {label:"Argentina World Cup Titles", before:`${argTitlesReal}`, after:`${argTitlesReal-1}`},
+      {label:"All-Time Top Scorer", before:`Messi (${messiGoalsReal} goals)`, after:`Mbappé becomes outright #1 (${mbappeGoalsReal} goals)`},
+      {label:"2022 Final Win Probability", before:"68%", after:"~49%"},
+    ],
+    note:"Argentina's 2022 title is widely credited to Messi's individual contribution — chance creation, penalty conversion, and the Golden Ball-winning tournament he produced. Without him, Mbappé's tally alone would make him the undisputed all-time leading scorer, since no one else is within 4 goals."
+  },
+  "Brazil hosted the 2022 World Cup instead of Qatar": {
+    changes:[
+      {label:"Host", before:y2022.host, after:"Brazil"},
+      {label:"Brazil Win Probability", before:"~18% (as away favorite)", after:"~26% (home advantage)"},
+      {label:"Expected Attendance", before:`${y2022.attendanceK}K avg`, after:"~68K avg (larger stadiums, home crowds)"},
+    ],
+    note:"Host nations have historically overperformed their pre-tournament odds — six of the 22 completed World Cups were won by the host. Brazil hosting again would have raised their title odds, though it's far from a guarantee: they lost as hosts in 1950 and were eliminated at home in 2014."
+  },
+  "Mbappé missed the 2022 final through injury": {
+    changes:[
+      {label:"2022 Final Result", before:y2022.finalScore + " (France lost on pens)", after:"Likely a more one-sided Argentina win"},
+      {label:"France Expected Goals", before:"~2.7", after:"~1.6"},
+      {label:"Mbappé All-Time Goals", before:`${mbappeGoalsReal}`, after:`${mbappeGoalsReal-3} (no final hat-trick)`},
+    ],
+    note:"Mbappé scored a hat-trick in the 2022 final alone — removing that swings the game heavily in Argentina's favor and erases 3 of his career total, which would also change the current all-time scoring race."
+  },
+  "Argentina beat Germany in the 2014 final": {
+    changes:[
+      {label:"2014 Result", before:`${y2014.winner} won ${y2014.finalScore}`, after:"Argentina win instead"},
+      {label:"Argentina Titles", before:`${argTitlesReal}`, after:`${argTitlesReal+1}`},
+      {label:"Germany Titles", before:`${gerTitlesReal}`, after:`${gerTitlesReal-1}`},
+      {label:"Messi World Cups Won", before:"1 (2022)", after:"2 (2014 & 2022)"},
+    ],
+    note:"The 2014 final was decided by a single Mario Götze goal in extra time. Reverse that moment and Messi enters the history books as a two-time champion nearly a decade earlier, reshaping a lot of the 'is Messi the GOAT' debate as it played out in real life."
+  },
+  "The 1986 'Hand of God' goal is disallowed": {
+    changes:[
+      {label:"1986 Quarter-Final", before:"Argentina 2–1 England (stands)", after:"Likely Argentina 1–1 England, game continues"},
+      {label:"Maradona's Reputation", before:"Genius and controversy, inseparable", after:"Remembered more purely for the 'Goal of the Century' minutes later"},
+      {label:"Argentina's 1986 Run", before:"Won the tournament", after:"Uncertain — that quarter-final could have gone either way"},
+    ],
+    note:"Maradona scored two of the most famous goals in World Cup history in the same match, four minutes apart — one by fisted deception, one by a mazy 60-yard run. Removing the first doesn't erase the second, but it does remove the moment that still divides opinion on his legacy."
+  },
+  "Zidane isn't sent off in the 2006 final": {
+    changes:[
+      {label:"2006 Final", before:y2006.finalScore + `, ${y2006.winner} won on penalties`, after:"France plays the full 120 minutes with 11 men"},
+      {label:"Zidane's Career Ending", before:"Sent off in his final match for headbutting Materazzi", after:"Retires straight after a completed final, win or lose"},
+      {label:"Golden Ball 2006", before:"Zidane (despite the red card)", after:"Still plausibly Zidane — his tournament performance carried it"},
+    ],
+    note:"Zidane still won the Golden Ball that year even after the sending-off, which tells you how dominant his tournament was up to that point. A full-strength France in extra time is a genuine toss-up against Italy's defense."
+  },
+  "Spain doesn't win the 2010 final": {
+    changes:[
+      {label:"2010 Result", before:`${y2010.winner} won ${y2010.finalScore}`, after:"Netherlands win instead"},
+      {label:"Netherlands Title Count", before:"0 (3-time runner-up: 1974, 1978, 2010)", after:"1 — first title, ending a famous drought"},
+      {label:"Spain's 'Tiki-Taka' Legacy", before:"Validated by a World Cup, Euro 2008, Euro 2012 treble", after:"Remembered as a great team that fell just short"},
+    ],
+    note:"The Netherlands remain the team with the most World Cup final appearances (3) without ever winning — 1974, 1978, and 2010. Flipping just this one result changes one of football's most-cited 'nearly men' storylines entirely."
+  },
+  "West Germany lose the 1990 semi-final to England": {
+    changes:[
+      {label:"1990 Semi-Final", before:"West Germany won on penalties", after:"England advance to the final instead"},
+      {label:"England World Cup Finals Reached", before:"1 (1966, which they won)", after:"2 — a second final appearance"},
+      {label:"West Germany 1990 Title", before:"Won (their 3rd)", after:"Lost in the semi-final instead"},
+    ],
+    note:"This is one of English football's most-replayed 'what ifs' — the Gazza tears semi-final, decided on penalties. A different shootout result rewrites both nations' World Cup narratives for the following three decades."
+  },
+};
+
+const whatIfSelect = document.getElementById('whatIfSelect');
+Object.keys(whatIfData).forEach(k=>{
+  whatIfSelect.innerHTML += `<option value="${k}">${k}</option>`;
+});
+
+function renderWhatIf(key){
+  const d = whatIfData[key];
+  const rows = d.changes.map(c => `
+    <div class="whatif-row">
+      <span class="wlabel">${c.label}</span>
+      <span class="wbefore">${c.before}</span>
+      <span class="warrow">→</span>
+      <span></span>
+      <span class="wafter">${c.after}</span>
+    </div>
+  `).join('');
+  document.getElementById('whatIfResult').innerHTML = `
+    <div class="whatif-header"><span class="wname">${key}</span><span class="wbadge">Illustrative Estimate</span></div>
+    ${rows}
+    <div class="whatif-note">${d.note}</div>
+  `;
+}
+
+document.getElementById('runWhatIf').addEventListener('click', ()=>{
+  renderWhatIf(whatIfSelect.value);
+});
+// show the first scenario by default so the tab isn't empty on first click
+renderWhatIf(Object.keys(whatIfData)[0]);
+whatIfSelect.value = Object.keys(whatIfData)[0];
+/* ==========================
+   WORLD CUP MATCH CENTER
+========================== */
+
+async function loadMatchCenter() {
+
+    try {
+
+        const response = await fetch("/api/worldcupcenter");
+        const data = await response.json();
+
+        const container = document.getElementById("matchCenter");
+
+        if (!container) return;
+
+        let html = "";
+
+        if (data.previous) {
+            html += `
+                <div class="wc-match-card">
+                    <h3>◀ Previous Match</h3>
+                    <div class="wc-score">
+                        <span>${data.previous.home}</span>
+                        <strong>${data.previous.home_score} - ${data.previous.away_score}</strong>
+                        <span>${data.previous.away}</span>
+                    </div>
+                    <p>${data.previous.stage}</p>
+                    <small>${data.previous.date}</small>
+                </div>
+            `;
+        }
+
+        if (data.current) {
+            html += `
+                <div class="wc-match-card">
+                    <h3>🔴 Live Match</h3>
+                    <div class="wc-score">
+                        <span>${data.current.home}</span>
+                        <strong>${data.current.home_score} - ${data.current.away_score}</strong>
+                        <span>${data.current.away}</span>
+                    </div>
+                    <p>${data.current.stage}</p>
+                </div>
+            `;
+        } else {
+            html += `
+                <div class="wc-match-card">
+                    <h3>🔴 Current Match</h3>
+                    <p>No live World Cup match.</p>
+                </div>
+            `;
+        }
+
+        if (data.next) {
+            html += `
+                <div class="wc-match-card">
+                    <h3>▶ Next Match</h3>
+                    <div class="wc-score">
+                        <span>${data.next.home}</span>
+                        <strong>VS</strong>
+                        <span>${data.next.away}</span>
+                    </div>
+                    <p>${data.next.stage}</p>
+                    <small>${data.next.date}</small>
+                </div>
+            `;
+        }
+
+        container.innerHTML = html;
+
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+loadMatchCenter();
+</script>
+</body>
+</html>
