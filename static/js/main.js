@@ -66,3 +66,13 @@ document.getElementById('sentimentList').innerHTML = moments.map(m => {
       <div class="sent-label"><span>${tone}</span><span>score ${m.sentiment.toFixed(2)}</span></div>
     </div>`;
 }).join('');
+// ---- Real-time clock ----
+function updateClock() {
+  const now = new Date();
+  const hours = now.getHours().toString().padStart(2, '0');
+  const minutes = now.getMinutes().toString().padStart(2, '0');
+  const seconds = now.getSeconds().toString().padStart(2, '0');
+  document.getElementById('clock').textContent = `${hours}:${minutes}:${seconds}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
